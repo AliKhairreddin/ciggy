@@ -182,8 +182,8 @@ function PeriodPicker({ state, disabled, onApply }) {
     }
   }
   return (
-    <form onSubmit={submit} className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
+    <form onSubmit={submit} className="space-y-3">
+      <div className="flex items-center gap-2">
         <div className="mr-2 flex items-center gap-2 text-sm font-medium">
           <CalendarDays className="size-4" />
           Period
@@ -197,6 +197,7 @@ function PeriodPicker({ state, disabled, onApply }) {
         ].map(([value, label]) => (
           <Button
             key={value}
+            className="hidden md:inline-flex"
             type="button"
             size="sm"
             variant={draft.period === value ? "default" : "ghost"}
@@ -207,7 +208,7 @@ function PeriodPicker({ state, disabled, onApply }) {
             {label}
           </Button>
         ))}
-        <div className="ml-auto min-w-36">
+        <div className="ml-auto min-w-40">
           <NativeSelect
             aria-label="Time period"
             value={draft.period}
@@ -802,30 +803,28 @@ export function App() {
 
   return (
     <div className="min-h-screen">
-      <header className="border-b bg-white">
-        <div className="mx-auto flex max-w-[1480px] flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-8 lg:px-10">
-          <a
-            href="#timeline"
-            className="flex items-center gap-3"
-            aria-label="Ciggy motion journal"
-          >
-            <span className="flex size-9 items-center justify-center rounded-xl bg-black text-white">
-              <Cigarette className="size-5 -rotate-12" />
-            </span>
-            <span className="text-xl font-extrabold tracking-[-.06em]">
-              ciggy<span className="font-normal">.</span>
-            </span>
-            <span className="mx-1 hidden text-xl font-light text-neutral-300 sm:inline">
-              /
-            </span>
-            <span className="hidden text-sm text-muted-foreground sm:inline">
-              Motion journal
-            </span>
-          </a>
-          <div className="flex items-center gap-2">
+      <header id="timeline" className="border-b bg-white">
+        <div className="mx-auto flex max-w-[1480px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-8 lg:px-10">
+          <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:gap-4">
+            <a
+              href="#timeline"
+              className="flex items-center gap-2 sm:gap-3"
+              aria-label="Ciggy motion journal"
+            >
+              <span className="hidden size-9 items-center justify-center rounded-xl bg-black text-white min-[360px]:flex">
+                <Cigarette className="size-5 -rotate-12" />
+              </span>
+              <span className="hidden text-xl font-extrabold tracking-[-.06em] sm:inline">
+                ciggy<span className="font-normal">.</span>
+              </span>
+              <span className="mx-1 hidden text-xl font-light text-neutral-300 sm:inline">
+                /
+              </span>
+              <h1 className="text-base font-semibold tracking-tight sm:text-xl">Motion journal</h1>
+            </a>
             <Badge
               variant="outline"
-              className="hidden gap-1.5 rounded-full px-2.5 py-1 sm:flex"
+              className="gap-1.5 rounded-full px-2.5 py-1 text-[11px] sm:text-xs"
             >
               <LockKeyhole className="size-3" />
               {connected
@@ -836,24 +835,60 @@ export function App() {
                     ? "Connection needed"
                     : "Connecting"}
             </Badge>
+          </div>
+          <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
+            <Button
+              aria-label="Refresh"
+              title="Refresh"
+              className="h-11 w-11 sm:h-9 sm:w-auto sm:flex-none"
+              variant="outline"
+              disabled={disabled || dirty}
+              onClick={() =>
+                void journal.refresh().then((ok) => {
+                  if (ok) journal.notice("Recordings refreshed.");
+                })
+              }
+            >
+              <RefreshCw className={state.busy ? "animate-spin" : ""} />
+              <span className="hidden lg:inline">Refresh</span>
+            </Button>
+            <Button
+              aria-label="Export data"
+              title="Export data"
+              className="h-11 w-11 sm:h-9 sm:w-auto sm:flex-none"
+              variant="outline"
+              disabled={disabled || !visible.length}
+              onClick={exportData}
+            >
+              <ArrowDownToLine />
+              <span className="hidden lg:inline">Export data</span>
+            </Button>
             {connected && (
               <Button
+                aria-label="Connect iPhone"
+                title="Connect iPhone"
+                className="h-11 min-w-0 flex-1 sm:h-9 sm:w-auto sm:flex-none"
                 variant="ghost"
                 size="sm"
                 disabled={disabled || dirty}
                 onClick={() => openModal({ type: "pair" })}
               >
-                <Smartphone />
-                Connect iPhone
+                <Smartphone className="hidden min-[360px]:block" />
+                <span className="lg:hidden">Connect</span>
+                <span className="hidden lg:inline">Connect iPhone</span>
               </Button>
             )}
             <Button
+              aria-label="Import recordings"
+              title="Import recordings"
+              className="h-11 min-w-0 flex-1 sm:h-9 sm:w-auto sm:flex-none"
               size="sm"
               disabled={disabled || dirty}
               onClick={() => fileInput.current.click()}
             >
               <Plus />
-              Import recordings
+              <span className="lg:hidden">Import</span>
+              <span className="hidden lg:inline">Import recordings</span>
             </Button>
             <input
               ref={fileInput}
@@ -871,47 +906,7 @@ export function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1480px] space-y-6 px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
-        <section
-          id="timeline"
-          className="flex flex-wrap items-end justify-between gap-4"
-        >
-          <div>
-            <div className="mb-2 flex items-center gap-2 text-xs font-medium text-muted-foreground">
-              <span className="size-1.5 rounded-full bg-black" />
-              THE MOTION JOURNAL
-            </div>
-            <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-              A little wrist perspective.
-            </h1>
-            <p className="mt-3 text-sm text-muted-foreground">
-              Your recorded motion, with the moments that give it meaning.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              disabled={disabled || dirty}
-              onClick={() =>
-                void journal.refresh().then((ok) => {
-                  if (ok) journal.notice("Recordings refreshed.");
-                })
-              }
-            >
-              <RefreshCw className={state.busy ? "animate-spin" : ""} />
-              Refresh
-            </Button>
-            <Button
-              variant="outline"
-              disabled={disabled || !visible.length}
-              onClick={exportData}
-            >
-              <ArrowDownToLine />
-              Export data
-            </Button>
-          </div>
-        </section>
-
+      <main className="mx-auto max-w-[1480px] space-y-4 px-4 py-4 sm:px-8 lg:space-y-5 lg:px-10 lg:py-6">
         {state.notice && (
           <div
             role={state.notice.error ? "alert" : "status"}
@@ -940,15 +935,15 @@ export function App() {
         )}
 
         <Card className="gap-0 py-4 shadow-none">
-          <CardContent className="space-y-4 px-4 sm:px-5">
+          <CardContent className="space-y-3 px-3 sm:px-5">
             <PeriodPicker
               state={state}
               disabled={disabled || dirty}
               onApply={applyFilters}
             />
             <Separator />
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="w-full sm:w-48">
+            <div className="grid min-[440px]:grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap sm:gap-3">
+              <div className="min-w-0 sm:w-48">
                 <NativeSelect
                   aria-label="Participant"
                   value={state.filters.participant}
@@ -968,7 +963,7 @@ export function App() {
                   ))}
                 </NativeSelect>
               </div>
-              <div className="w-full sm:w-48">
+              <div className="min-w-0 sm:w-48">
                 <NativeSelect
                   aria-label="Recording type"
                   value={state.filters.source}
@@ -988,13 +983,13 @@ export function App() {
                 </NativeSelect>
               </div>
               <p
-                className="ml-auto text-xs text-muted-foreground"
+                className="min-[440px]:col-span-2 text-xs leading-relaxed text-muted-foreground sm:ml-auto"
                 aria-live="polite"
               >
                 {state.busy
                   ? "Loading period…"
                   : `${dateTime.format(state.range[0])} — ${dateTime.format(state.range[1])}`}
-                <span className="ml-2 text-neutral-400">Local time</span>
+                <span className="ml-2 whitespace-nowrap">Local time</span>
               </p>
             </div>
           </CardContent>
@@ -1005,20 +1000,20 @@ export function App() {
         </p>}
 
         <section
-          className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+          className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4"
           aria-label="Selected period overview"
         >
           {stats.map(({ title, value, hint, icon: Icon }) => (
-            <Card key={title} className="gap-3 py-4 shadow-none">
+            <Card key={title} className="gap-3 py-3 shadow-none sm:py-4">
               <CardContent className="px-4 sm:px-5">
                 <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                   <span>{title}</span>
                   <Icon className="size-4" />
                 </div>
-                <div className="tabular mt-3 text-3xl font-semibold tracking-tight">
+                <div className="tabular mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
                   {state.updatedAt ? value : "—"}
                 </div>
-                <p className="mt-2 text-[11px] text-muted-foreground">
+                <p className="mt-1 text-xs text-muted-foreground sm:mt-2">
                   {state.updatedAt ? hint : "Waiting for workspace data"}
                 </p>
               </CardContent>
@@ -1042,12 +1037,12 @@ export function App() {
               <Badge variant="secondary" className="rounded-full font-normal">
                 {state.hydrating
                   ? `Loading ${ready.length}/${visible.length}`
-                  : `${visible.length} recordings`}
+                  : `${visible.length} ${visible.length === 1 ? "recording" : "recordings"}`}
               </Badge>
             </div>
             <div className="flex flex-wrap items-end justify-between gap-3">
-              <div className="flex min-w-0 flex-wrap gap-2">
-                <div className="w-44">
+              <div className="flex w-full min-w-0 flex-col gap-2 min-[360px]:flex-row sm:w-auto">
+                <div className="min-w-0 flex-1 sm:w-44 sm:flex-none">
                   <NativeSelect
                     aria-label="Signal"
                     value={signal}
@@ -1058,7 +1053,7 @@ export function App() {
                     <option value="rotationRate">Rotation · rad/s</option>
                   </NativeSelect>
                 </div>
-                <div className="w-28">
+                <div className="min-[360px]:w-32 min-[360px]:max-w-[46%]">
                   <NativeSelect
                     aria-label="Axis"
                     value={axis}
@@ -1071,7 +1066,7 @@ export function App() {
                   </NativeSelect>
                 </div>
               </div>
-              <div className="w-full sm:w-56">
+              <div className="w-full sm:w-72">
                 <NativeSelect aria-label="Timeline selection action" value={selectionMode} disabled={dirty || feedbackDirty} onChange={event => setSelectionMode(event.target.value)}>
                   <option value="feedback">Drag to report a missed cigarette</option>
                   <option value="label">Drag to label an activity</option>
@@ -1330,7 +1325,7 @@ export function App() {
                       Source recordings
                     </CardTitle>
                     <CardDescription>
-                      {visible.length} files in this period. Choose one to
+                      {visible.length} {visible.length === 1 ? "file" : "files"} in this period. Choose one to
                       inspect its motion.
                     </CardDescription>
                   </CardHeader>
@@ -1357,7 +1352,7 @@ export function App() {
                               disabled={disabled || dirty}
                               onClick={() => selectRecording(session, true)}
                             >
-                              <span className="flex items-center gap-2 text-sm font-medium">
+                              <span className="flex flex-wrap items-center gap-2 text-sm font-medium [overflow-wrap:anywhere]">
                                 {session.participant}
                                 {active === session.id && (
                                   <Badge
