@@ -6,6 +6,7 @@ struct GoalsView: View {
 	@Environment(\.colorScheme) private var colorScheme
 	private var palette: CiggyPalette { CiggyPalette(colorScheme: colorScheme) }
 	var showsNavigationBar = false
+	@EnvironmentObject private var repository: EventRepository
 	@EnvironmentObject private var settings: UserSettingsStore
 	@StateObject private var viewModel = GoalsViewModel()
 	@State private var didSave = false
@@ -14,7 +15,6 @@ struct GoalsView: View {
 	var body: some View {
 		CiggyAdaptiveScreen {
 			header
-			story
 			limitCard
 			quitDateCard
 			saveButton
@@ -27,7 +27,7 @@ struct GoalsView: View {
 						Text("Your daily limit").font(.headline)
 						Text("\(viewModel.dailyLimit) cigarettes or fewer")
 							.font(.system(.title, design: .rounded, weight: .bold))
-						CiggyPackMeter(count: 0, limit: viewModel.dailyLimit)
+						meter
 					}.foregroundStyle(palette.primaryText)
 				}
 			} else {
@@ -42,7 +42,31 @@ struct GoalsView: View {
 		.navigationBarTitleDisplayMode(.inline)
 		.toolbar(showsNavigationBar ? .visible : .hidden, for: .navigationBar)
 		.onAppear { viewModel.bind(settings: settings) }
-		.sensoryFeedback(.success, trigger: didSave)
+		.sensoryFeedback(.success, trigger: didSave) { _, saved in saved }
+		.onChange(of: hasChanges) { _, changed in
+			if changed { didSave = false }
+		}
+	}
+
+	private var hasChanges: Bool {
+		let saved = settings.settings
+		return viewModel.dailyLimit != saved.dailyLimit
+			|| viewModel.hasQuitDate != (saved.quitDate != nil)
+			|| (viewModel.hasQuitDate && viewModel.quitDate != saved.quitDate)
+	}
+
+	private var meter: some View {
+		TimelineView(.periodic(from: .now, by: 60)) { _ in
+			let now = Date()
+			let count = repository.events(on: now).filter { $0.timestamp <= now }.count
+			VStack(alignment: .leading, spacing: 8) {
+				CiggyPackMeter(count: count, limit: viewModel.dailyLimit)
+				Text("\(count) logged today · \(viewModel.dailyLimit) daily limit")
+					.font(.caption.weight(.semibold))
+					.foregroundStyle(palette.secondaryText)
+					.accessibilityHidden(true)
+			}
+		}
 	}
 
 	private var story: some View {
@@ -70,7 +94,7 @@ struct GoalsView: View {
 						.foregroundStyle(palette.mint)
 				}
 
-				CiggyPackMeter(count: 0, limit: viewModel.dailyLimit)
+				meter
 
 				HStack(spacing: 12) {
 					Button { viewModel.dailyLimit = max(1, viewModel.dailyLimit - 1) } label: {
@@ -80,19 +104,24 @@ struct GoalsView: View {
 							.ciggyGlass(in: Circle(), interactive: true)
 					}
 					.buttonStyle(.plain)
+					.disabled(viewModel.dailyLimit <= 1)
+					.opacity(viewModel.dailyLimit <= 1 ? 0.4 : 1)
 					.accessibilityLabel("Decrease daily limit")
 
 					VStack(spacing: 0) {
 						Text("\(viewModel.dailyLimit)")
 							.font(.system(size: 58, weight: .black, design: .rounded))
+							.monospacedDigit()
+							.lineLimit(1)
+							.minimumScaleFactor(0.65)
 							.contentTransition(.numericText())
 							.accessibilityIdentifier("daily-limit-value")
 							.foregroundStyle(palette.primaryText)
-						Text("cigarettes")
+						Text(viewModel.dailyLimit == 1 ? "cigarette" : "cigarettes")
 							.font(.caption.weight(.semibold))
 							.foregroundStyle(palette.secondaryText)
 					}
-					.frame(minWidth: 80)
+					.frame(minWidth: 80, maxWidth: .infinity)
 
 					Button { viewModel.dailyLimit = min(100, viewModel.dailyLimit + 1) } label: {
 						Image(systemName: "plus")
@@ -102,6 +131,8 @@ struct GoalsView: View {
 							.ciggyGlass(in: Circle(), interactive: true)
 					}
 					.buttonStyle(.plain)
+					.disabled(viewModel.dailyLimit >= 100)
+					.opacity(viewModel.dailyLimit >= 100 ? 0.4 : 1)
 					.accessibilityLabel("Increase daily limit")
 				}
 			}
@@ -148,25 +179,25 @@ struct GoalsView: View {
 		Button {
 			viewModel.save(settings: settings)
 			withAnimation(reduceMotion ? nil : .spring(response: 0.3)) { didSave = true }
-			Task {
-				try? await Task.sleep(nanoseconds: 2_000_000_000)
-				await MainActor.run { withAnimation(reduceMotion ? nil : .default) { didSave = false } }
-			}
 		} label: {
 			Label(didSave ? "Goals saved" : "Save my goals", systemImage: didSave ? "checkmark" : "arrow.right")
 				.font(.headline)
-				.foregroundStyle(palette.primaryText)
 				.frame(maxWidth: .infinity)
 				.padding(.vertical, 16)
-				.ciggyGlass(in: RoundedRectangle(cornerRadius: 20), interactive: true)
 		}
-		.buttonStyle(.plain)
+		.buttonStyle(CiggySaveButtonStyle(hasChanges: hasChanges))
+		.disabled(!hasChanges)
+		.task(id: didSave) {
+			guard didSave else { return }
+			try? await Task.sleep(for: .seconds(2))
+			if !Task.isCancelled { didSave = false }
+		}
 	}
 }
 
 struct GoalsView_Previews: PreviewProvider {
 	static var previews: some View {
-		NavigationStack { GoalsView().environmentObject(UserSettingsStore()) }
+		NavigationStack { GoalsView().environmentObject(UserSettingsStore()).environmentObject(EventRepository()) }
 	}
 }
 #endif

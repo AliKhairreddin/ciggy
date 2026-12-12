@@ -2,6 +2,28 @@
 import CiggyShared
 import SwiftUI
 
+struct CiggySaveButtonStyle: ButtonStyle {
+	@Environment(\.colorScheme) private var colorScheme
+	let hasChanges: Bool
+
+	func makeBody(configuration: Configuration) -> some View {
+		let palette = CiggyPalette(colorScheme: colorScheme)
+		let shape = RoundedRectangle(cornerRadius: 20)
+		configuration.label
+			.foregroundStyle(hasChanges ? CiggyTheme.ink : palette.secondaryText)
+			.background {
+				if hasChanges {
+					shape.fill(CiggyTheme.brandGradient)
+				} else {
+					shape.fill(palette.surface)
+				}
+			}
+			.overlay(shape.stroke(palette.border))
+			.contentShape(shape)
+			.opacity(configuration.isPressed ? 0.7 : 1)
+	}
+}
+
 struct CiggyDisplayContext {
 	struct Hinge: Equatable {
 		enum Status { case closed, partiallyOpen, fullyOpen }

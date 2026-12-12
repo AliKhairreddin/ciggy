@@ -239,8 +239,6 @@ struct RootTabView: View {
 			PhoneLogSmokeView { event in
 				NotificationCenter.default.post(name: Notification.Name("Ciggy.widgetLogSaved"), object: event)
 			}
-				.presentationDetents([.medium, .large])
-				.presentationDragIndicator(.visible)
 		}
 	}
 

@@ -56,7 +56,7 @@ public struct CiggyAppearanceSettings: View {
 			.pickerStyle(.navigationLink)
 			.accessibilityIdentifier("appearance-picker")
 			Text("Applies instantly on this Watch.")
-				.font(.system(size: 9)).foregroundStyle(palette.secondaryText)
+				.font(.caption2).foregroundStyle(palette.secondaryText)
 			#else
 			Label("Appearance", systemImage: "circle.lefthalf.filled").font(.headline)
 			Picker("Appearance", selection: $appearance) {

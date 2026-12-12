@@ -12,7 +12,7 @@ struct LiveActivityCard: View {
 			VStack(alignment: .leading, spacing: 12) {
 				Label("The lock-screen edition", systemImage: "capsule")
 					.font(.headline).foregroundStyle(palette.primaryText)
-				Text("Your tally. On the Lock Screen.")
+				Text(liveActivity.isActive ? "Your tally is visible on the Lock Screen." : "Show today’s count and limit on the Lock Screen.")
 					.font(.caption).foregroundStyle(palette.secondaryText)
 				Button {
 					Task {
@@ -30,8 +30,10 @@ struct LiveActivityCard: View {
 				.disabled(liveActivity.isBusy || (!liveActivity.activitiesEnabled && !liveActivity.isActive))
 				.accessibilityIdentifier("live-activity-button")
 				if !liveActivity.activitiesEnabled {
-					Text("Live Activities are disabled. Enable them in iPhone Settings → Ciggy.")
+					Text("Live Activities are off for Ciggy.")
 						.font(.caption).foregroundStyle(palette.secondaryText)
+					Link("Open iPhone Settings", destination: URL(string: UIApplication.openSettingsURLString)!)
+						.font(.subheadline.bold()).foregroundStyle(palette.mint)
 				}
 				if let message = liveActivity.errorMessage {
 					Text(message).font(.caption).foregroundStyle(palette.secondaryText)

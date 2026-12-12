@@ -12,6 +12,7 @@ struct SettingsView: View {
 	@StateObject private var viewModel = SettingsViewModel()
 	@State private var isSaving = false
 	@State private var didSave = false
+	@State private var notificationsDenied = false
 	@State private var roastPreviewIndex = Int.random(in: 0..<DailyRoastCopy.previews.count)
 	@Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -19,10 +20,8 @@ struct SettingsView: View {
 		CiggyAdaptiveScreen {
 			header
 			appearanceCard
-			story
 			settingsControls
 			privacyCard
-			saveButton
 			versionFooter
 		} overview: { _ in
 			header
@@ -41,14 +40,16 @@ struct SettingsView: View {
 		} controls: { _ in
 			appearanceCard
 			settingsControls
-			saveButton
 			versionFooter
 		}
 		.navigationTitle("Settings")
 		.navigationBarTitleDisplayMode(.inline)
 		.toolbar(showsNavigationBar ? .visible : .hidden, for: .navigationBar)
 		.onAppear { viewModel.bind(settings: settings) }
-		.sensoryFeedback(.success, trigger: didSave)
+		.sensoryFeedback(.success, trigger: didSave) { _, saved in saved }
+		.onChange(of: hasChanges) { _, changed in
+			if changed { didSave = false }
+		}
 	}
 
 	private var appearanceCard: some View { CiggyPanel { CiggyAppearanceSettings() } }
@@ -57,26 +58,47 @@ struct SettingsView: View {
 		CiggyStoryCard("Small app. Big clipboard.", subtitle: "You control the settings. Ciggy supplies the commentary.", color: CiggyTheme.softMint)
 	}
 
+	private var hasChanges: Bool {
+		viewModel.notificationsEnabled != settings.settings.notificationsEnabled
+			|| viewModel.sensitivity != settings.settings.sensitivity
+	}
+
 	@ViewBuilder
 	private var settingsControls: some View {
-        CiggyPanel {
-            NavigationLink(destination: TrackingDetailsView()) {
-                Label { Text("Tracking details") } icon: { CiggyIconView(.watch, size: 20) }
-                    .font(.headline).foregroundStyle(palette.primaryText)
-            }.accessibilityIdentifier("tracking-details-link")
-        }
-		detectionCard
-		notificationCard
 		CiggyPanel {
-			NavigationLink(destination: CalibrationSettingsView()) {
-				Label("Private motion calibration", systemImage: "waveform.path")
-					.font(.headline).foregroundStyle(palette.primaryText)
+			VStack(spacing: 4) {
+				NavigationLink(destination: TrackingDetailsView()) {
+					settingsRow("Tracking details", icon: CiggyIconView(.watch, size: 20))
+				}
+				.accessibilityIdentifier("tracking-details-link")
+				Divider()
+				NavigationLink(destination: CalibrationSettingsView()) {
+					settingsRow("Private motion calibration", icon: Image(systemName: "waveform.path"))
+				}
+				.accessibilityIdentifier("calibration-settings-link")
 			}
-			.accessibilityIdentifier("calibration-settings-link")
+			.buttonStyle(.plain)
 		}
+		Group {
+			detectionCard
+			notificationCard
+		}
+		.disabled(isSaving)
+		saveButton
 		#if DEBUG
 		detectionPreviewCard
 		#endif
+	}
+
+	private func settingsRow(_ title: String, icon: some View) -> some View {
+		HStack(spacing: 12) {
+			icon.frame(width: 24).foregroundStyle(palette.mint)
+			Text(title).font(.headline).foregroundStyle(palette.primaryText)
+			Spacer(minLength: 0)
+			Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(palette.secondaryText)
+		}
+		.frame(minHeight: 44)
+		.contentShape(Rectangle())
 	}
 
 	private var header: some View {
@@ -108,6 +130,7 @@ struct SettingsView: View {
 				Slider(value: $viewModel.sensitivity, in: 0...1, step: 0.01)
 					.tint(CiggyTheme.ember)
 					.accessibilityLabel("Motion detection sensitivity")
+					.accessibilityValue("\(sensitivityName), \(viewModel.sensitivity, format: .percent)")
 
 				HStack {
 					Text("Fewer false detections")
@@ -145,10 +168,7 @@ struct SettingsView: View {
 				.tint(CiggyTheme.ember)
 				.accessibilityIdentifier("notifications-toggle")
 
-				Text("\"10 cigarettes today. Your lungs would like to unsubscribe.\"")
-					.font(.subheadline)
-					.foregroundStyle(palette.primaryText)
-				Text("110 rotating messages for daily milestones, reaching or exceeding your limit, cutting down, and days with no logged cigarettes. Watch logs count once they sync to iPhone. Includes Watch history summaries.")
+				Text("Get a roast for daily milestones, limit updates and quiet days. Watch logs count once they sync to iPhone.")
 					.font(.caption)
 					.foregroundStyle(palette.secondaryText)
 				Button("Preview a roast") {
@@ -159,7 +179,12 @@ struct SettingsView: View {
 				.font(.subheadline.weight(.bold))
 				.disabled(settings.settings.notificationsEnabled == false || viewModel.notificationsEnabled == false)
 				.accessibilityIdentifier("preview-daily-roast")
-				if settings.settings.notificationsEnabled == false {
+				if notificationsDenied && !settings.settings.notificationsEnabled {
+					Text("Notifications are off. Allow them in iPhone Settings, then enable daily roasts here.")
+						.font(.caption).foregroundStyle(palette.primaryText)
+					Link("Open iPhone Settings", destination: URL(string: UIApplication.openSettingsURLString)!)
+						.font(.subheadline.bold()).foregroundStyle(palette.mint)
+				} else if !settings.settings.notificationsEnabled {
 					Text("Enable and save notifications to try a preview.")
 						.font(.caption2)
 						.foregroundStyle(palette.secondaryText)
@@ -228,11 +253,12 @@ struct SettingsView: View {
 			guard isSaving == false else { return }
 			isSaving = true
 			Task {
+				let requestedNotifications = viewModel.notificationsEnabled
 				await viewModel.save(settings: settings)
 				isSaving = false
+				notificationsDenied = requestedNotifications && !viewModel.notificationsEnabled
+				guard !notificationsDenied else { return }
 				withAnimation(reduceMotion ? nil : .spring(response: 0.3)) { didSave = true }
-				try? await Task.sleep(nanoseconds: 2_000_000_000)
-				withAnimation(reduceMotion ? nil : .default) { didSave = false }
 			}
 		} label: {
 			Label(
@@ -240,12 +266,16 @@ struct SettingsView: View {
 				systemImage: didSave ? "checkmark" : "slider.horizontal.3"
 			)
 			.font(.headline)
-			.foregroundStyle(palette.primaryText)
 			.frame(maxWidth: .infinity)
 			.padding(.vertical, 16)
-			.ciggyGlass(in: RoundedRectangle(cornerRadius: 20), interactive: true)
 		}
-		.buttonStyle(.plain)
+		.buttonStyle(CiggySaveButtonStyle(hasChanges: hasChanges))
+		.disabled(!hasChanges || isSaving)
+		.task(id: didSave) {
+			guard didSave else { return }
+			try? await Task.sleep(for: .seconds(2))
+			if !Task.isCancelled { didSave = false }
+		}
 	}
 
 	private var versionFooter: some View {
@@ -306,6 +336,11 @@ private struct PrivacyInfoView: View {
 						title: "Optional motion sharing",
 						body: "Private motion calibration is off by default. If you pair and opt in, wrist-motion recordings and timestamps go to the private dashboard. Heart rate and cigarette notes are not uploaded. Pause sharing or delete shared recordings in Private motion calibration."
 					)
+					privacyRow(
+						icon: "trophy.fill",
+						title: "Optional Ashtray League",
+						body: "Browsing keeps you off the board. If you join, your generated alias, weekly cigarette totals, rank and update time are public. Leave in League to delete your league data."
+					)
 					Link("Read the privacy policy",
 					     destination: URL(string: "https://github.com/AliKhairreddin/ciggy/blob/main/docs/privacy.md")!)
 						.font(.subheadline)
@@ -315,6 +350,7 @@ private struct PrivacyInfoView: View {
 			}
 		}
 		.navigationTitle("Your data")
+		.toolbar(.visible, for: .navigationBar)
 		.navigationBarTitleDisplayMode(.inline)
 	}
 

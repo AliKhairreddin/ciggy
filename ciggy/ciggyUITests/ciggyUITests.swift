@@ -214,6 +214,61 @@ final class ciggyUITests: XCTestCase {
     }
 
     @MainActor
+    func testGoalSaveReflectsDraftAndRevertingIt() throws {
+        let app = XCUIApplication()
+        app.launch()
+        app.tabBars.buttons["Goals"].tap()
+        let save = app.buttons["Save my goals"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        XCTAssertFalse(save.isEnabled)
+        let value = app.staticTexts["daily-limit-value"]
+        let limit = try XCTUnwrap(Int(value.label))
+        let increase = app.buttons["Increase daily limit"]
+        let decrease = app.buttons["Decrease daily limit"]
+        (limit < 100 ? increase : decrease).tap()
+        XCTAssertTrue(save.isEnabled)
+        (limit < 100 ? decrease : increase).tap()
+        XCTAssertFalse(save.isEnabled)
+    }
+
+    @MainActor
+    func testDailyBreakdownTracksRangeAndManualLog() throws {
+        let app = XCUIApplication()
+        app.launch()
+        app.tabBars.buttons["Reports"].tap()
+        let total = app.staticTexts["report-total"]
+        XCTAssertTrue(total.waitForExistence(timeout: 5))
+        let previousTotal = try XCTUnwrap(Int(total.label.split(separator: " ").first ?? ""))
+        app.tabBars.buttons["Today"].tap()
+        openManualLog(app)
+        app.buttons["save-phone-log"].tap()
+        XCTAssertTrue(app.buttons["undo-phone-log"].waitForExistence(timeout: 5))
+        app.tabBars.buttons["Reports"].tap()
+        XCTAssertEqual(total.label, "\(previousTotal + 1) logged")
+        let detail = app.staticTexts["report-day-detail"]
+        XCTAssertTrue(detail.waitForExistence(timeout: 5))
+        let hint = detail.label
+        let center = app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: app.frame.midX, dy: detail.frame.maxY + 60))
+        center.tap()
+        XCTAssertNotEqual(detail.label, hint, "A tap must leave the day and count visible after release.")
+        let disclosure = app.buttons["Daily breakdown"]
+        disclosure.reveal(maxAttempts: 5) { app.swipeUp() }
+        disclosure.tap()
+        let days = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH 'report-day-row-'"))
+        XCTAssertEqual(days.count, 7)
+        let range = app.segmentedControls["report-range-picker"]
+        range.reveal(maxAttempts: 5) { app.swipeDown() }
+        range.buttons["30 days"].tap()
+        XCTAssertEqual(days.count, 30)
+        XCTAssertEqual(detail.label, hint)
+        app.tabBars.buttons["Today"].tap()
+        let undo = app.buttons["undo-phone-log"]
+        undo.reveal(maxAttempts: 5) { app.swipeDown() }
+        undo.tap()
+    }
+
+    @MainActor
     func testLargeTextCanReachPhoneLogging() throws {
         let app = XCUIApplication()
         app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
@@ -268,7 +323,8 @@ final class ciggyUITests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
         XCTAssertFalse(app.tabBars.buttons["Settings"].exists)
-        XCTAssertEqual(app.tabBars.buttons.count, 3)
+        XCTAssertEqual(app.tabBars.buttons.count, 4)
+        XCTAssertTrue(app.tabBars.buttons["League"].exists)
         XCTAssertTrue(app.buttons["phone-profile-button"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Log a cigarette"].exists)
         openSettings(app)

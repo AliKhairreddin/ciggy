@@ -9,6 +9,12 @@ final class CiggyLeaderboardUITests: XCTestCase {
         app.launch()
         app.tabBars.buttons["League"].tap()
         XCTAssertTrue(app.staticTexts["Ashtray League."].waitForExistence(timeout: 5))
+        let picker = app.segmentedControls.firstMatch
+        scrollTo(picker, app: app)
+        picker.buttons["Last week"].tap()
+        XCTAssertTrue(picker.buttons["Last week"].isSelected)
+        capture(app, "Previous league season")
+        picker.buttons["This week"].tap()
         let consent = app.switches["league-public-consent"]
         let join = app.buttons["league-join"]
         scrollTo(consent, app: app)
@@ -16,12 +22,6 @@ final class CiggyLeaderboardUITests: XCTestCase {
         scrollTo(join, app: app)
         XCTAssertFalse(join.isEnabled)
         capture(app, "League consent")
-        let picker = app.segmentedControls.firstMatch
-        scrollTo(picker, app: app)
-        picker.buttons["Last week"].tap()
-        XCTAssertTrue(picker.buttons["Last week"].isSelected)
-        capture(app, "Previous league season")
-        picker.buttons["This week"].tap()
         let rules = app.buttons["League rules & privacy"]
         scrollTo(rules, app: app)
         rules.tap()

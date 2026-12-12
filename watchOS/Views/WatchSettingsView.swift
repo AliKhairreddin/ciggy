@@ -1,5 +1,6 @@
 #if os(watchOS)
 import CiggyShared
+import Combine
 import SwiftUI
 
 struct WatchSettingsView: View {
@@ -12,7 +13,12 @@ struct WatchSettingsView: View {
 	var body: some View {
 		ScrollView {
 			VStack(alignment: .leading, spacing: 10) {
-				header
+				NavigationLink(destination: WatchTrackingDetailsView()) {
+					Label { Text("Tracking details") } icon: { CiggyIconView(.watch, size: 15) }
+						.font(.caption.weight(.semibold))
+						.foregroundStyle(palette.primaryText)
+				}
+				.accessibilityIdentifier("watch-tracking-details-link")
 				watchCard { CiggyAppearanceSettings() }
 				detectionCard
 				goalCard
@@ -21,17 +27,14 @@ struct WatchSettingsView: View {
 					VStack(alignment: .leading, spacing: 4) {
 						Label("Motion calibration", systemImage: "waveform.path").font(.system(size: 11, weight: .bold))
 						Text(settingsStore.settings.calibrationEnabledAt == nil ? "Sharing off. Pair and opt in from iPhone Settings to contribute recordings." : "Sharing enabled from iPhone. Recorded motion goes to the private dashboard via iPhone Wi-Fi; gaps and delays can occur.")
-							.font(.system(size: 9)).foregroundStyle(palette.secondaryText)
+							.font(.caption2).foregroundStyle(palette.secondaryText)
 					}
 				}
 				#if DEBUG
 				previewCard
 				#endif
-                NavigationLink(destination: WatchTrackingDetailsView()) {
-                    Label { Text("Tracking details") } icon: { CiggyIconView(.watch, size: 15) }
-                }.accessibilityIdentifier("watch-tracking-details-link")
 				Text("Detection and goal settings sync to your paired iPhone. Appearance stays on this Watch.")
-					.font(.system(size: 9))
+					.font(.caption2)
 					.foregroundStyle(palette.secondaryText)
 					.multilineTextAlignment(.center)
 					.frame(maxWidth: .infinity)
@@ -44,24 +47,6 @@ struct WatchSettingsView: View {
 		.toolbarForegroundStyle(palette.primaryText, for: .navigationBar)
 		.navigationTitle("Settings")
 		.navigationBarTitleDisplayMode(.inline)
-	}
-
-	private var header: some View {
-		HStack(spacing: 9) {
-			CiggyIconView(.settings, size: 20)
-				.foregroundStyle(CiggyTheme.deepInk)
-				.frame(width: 36, height: 36)
-				.background(CiggyTheme.brandGradient, in: Circle())
-			VStack(alignment: .leading, spacing: 1) {
-				Text("The control room")
-					.font(.system(size: 17, weight: .black, design: .rounded))
-					.foregroundStyle(palette.primaryText)
-				Text("Small screen. Big clipboard.")
-					.font(.system(size: 9, weight: .semibold))
-					.foregroundStyle(palette.secondaryText)
-			}
-			Spacer(minLength: 0)
-		}
 	}
 
 	private var detectionCard: some View {
@@ -89,7 +74,7 @@ struct WatchSettingsView: View {
 				.accessibilityValue(sensitivityName)
 
 				Text(sensitivityDescription)
-					.font(.system(size: 9))
+					.font(.caption2)
 					.foregroundStyle(palette.secondaryText)
 			}
 		}
@@ -119,7 +104,7 @@ struct WatchSettingsView: View {
 						.font(.system(size: 11, weight: .bold))
 						.foregroundStyle(palette.primaryText)
 					Text("Daily roasts on iPhone + Watch history")
-						.font(.system(size: 9))
+						.font(.caption2)
 						.foregroundStyle(palette.secondaryText)
 				}
 			}
@@ -135,7 +120,7 @@ struct WatchSettingsView: View {
 					.font(.system(size: 11, weight: .bold))
 					.foregroundStyle(palette.primaryText)
 				Text("Creates 6 debug detections over 8 hours and syncs them.")
-					.font(.system(size: 9))
+					.font(.caption2)
 					.foregroundStyle(palette.secondaryText)
 				Button("Preview 6 detected") {
 					DetectionReviewWorkflow.createHistoricalPreview(
@@ -156,6 +141,7 @@ struct WatchSettingsView: View {
 
 	private func watchCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
 		content()
+			.frame(maxWidth: .infinity, alignment: .leading)
 			.padding(10)
 			.background(palette.surface, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
 			.overlay(
@@ -226,7 +212,8 @@ struct WatchTrackingDetailsView: View {
     @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject private var coordinator: WatchAppCoordinator
     @ObservedObject private var connectivity = ConnectivityManager.shared
-    @ObservedObject private var motion = MotionManager.shared
+    @State private var isMonitoring = MotionManager.shared.isMonitoring
+    @State private var showsGuide = false
     @ObservedObject private var backgroundMotion = BackgroundMotionMonitor.shared
     @ObservedObject private var health = HealthKitManager.shared
     @ObservedObject private var tracking = TrackingStatusStore.shared
@@ -234,7 +221,7 @@ struct WatchTrackingDetailsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
+            LazyVStack(alignment: .leading, spacing: 10) {
                 watchCard {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(tracking.status?.title() ?? "Waiting for tracking status")
@@ -247,8 +234,20 @@ struct WatchTrackingDetailsView: View {
                     }.foregroundStyle(palette.primaryText)
                 }
                 diagnosticsCard
+                Button { showsGuide.toggle() } label: {
+                    Label("How it works", systemImage: showsGuide ? "chevron.up" : "chevron.down")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(palette.primaryText)
+                }
+                .accessibilityValue(showsGuide ? "Expanded" : "Collapsed")
+                if showsGuide {
+                    guidance("On your wrist", "Wear the Watch on the hand you smoke with. Heart rate is optional. Ciggy compares movements with your resting wrist. Normal sensitivity needs five gestures over at least five minutes.")
+                    guidance("Background checks", "Open Ciggy to check recent movement. A complication gives watchOS more chances to check in the background. Opening the iPhone app also requests a check.")
+                    guidance("Daily review", "Estimates may arrive late. New detections for a day are grouped until reviewed. Log times do not imply continuous coverage.")
+                }
             }.padding(.horizontal, 4)
         }
+        .onReceive(MotionManager.shared.$isMonitoring.removeDuplicates()) { isMonitoring = $0 }
         .navigationTitle("Tracking details")
         .navigationBarTitleDisplayMode(.inline)
         .containerBackground(for: .navigation) { CiggyBackdrop() }
@@ -265,8 +264,8 @@ struct WatchTrackingDetailsView: View {
 				diagnosticRow(
 					icon: "hand.raised.fingers.spread.fill",
 					title: "Live motion",
-					detail: motion.isMonitoring ? "Listening" : "Paused",
-					color: motion.isMonitoring ? palette.mint : CiggyTheme.sunlight
+					detail: isMonitoring ? "Listening" : "Paused",
+					color: isMonitoring ? palette.mint : CiggyTheme.sunlight
 				)
 				diagnosticRow(
 					icon: "clock.arrow.circlepath",
@@ -288,26 +287,24 @@ struct WatchTrackingDetailsView: View {
 				)
 
 				Text(backgroundMotion.statusDetail)
-					.font(.system(size: 9))
+					.font(.caption2)
 					.foregroundStyle(palette.secondaryText)
-				Text("Motion is an estimate. Wear this Watch on the hand you smoke with. Counts can appear later; open Ciggy to check recent movement. Heart rate is optional.")
-					.font(.system(size: 9))
-					.foregroundStyle(palette.secondaryText)
-				Text("For more background opportunities, keep a Ciggy complication on your active Watch face. Opening the iPhone also requests a motion check.")
-					.font(.system(size: 9))
-					.foregroundStyle(palette.secondaryText)
-				Text("Reviews appear after detections and collect new estimates for the same day until reviewed. No new detections means no new review. Estimated log times do not show continuous tracking coverage.")
-					.font(.system(size: 9))
-					.foregroundStyle(palette.secondaryText)
-				Text("Ciggy uses all three motion axes relative to your resting wrist, not hand height. Sitting and standing can both match, but small movements or a different return pose can be missed. Normal sensitivity needs five gestures over at least five minutes.")
-					.font(.system(size: 9))
-					.foregroundStyle(palette.secondaryText)
+			}
+		}
+	}
+
+	private func guidance(_ title: String, _ detail: String) -> some View {
+		watchCard {
+			VStack(alignment: .leading, spacing: 5) {
+				Text(title).font(.caption.weight(.bold)).foregroundStyle(palette.primaryText)
+				Text(detail).font(.caption2).foregroundStyle(palette.secondaryText)
 			}
 		}
 	}
 
 	private func watchCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
 		content()
+			.frame(maxWidth: .infinity, alignment: .leading)
 			.padding(10)
 			.background(palette.surface, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
 			.overlay(

@@ -19,12 +19,16 @@ struct WatchDashboardView: View {
 		GeometryReader { geometry in
 			ScrollView {
 				VStack(spacing: 8) {
-					profileHeader
-					todayRing(size: min(106, max(76, geometry.size.height - 100)))
-					trackingNotice
+					VStack(spacing: 4) {
+						profileHeader
+						todayRing(size: min(82, max(50, geometry.size.height - 134)))
+						logButton
+						trackingNotice
+					}
+					weeklyLink
 					if let error = reviewStore.lastPersistenceError {
 						VStack(alignment: .leading, spacing: 6) {
-							Text(error).font(.system(size: 9)).foregroundStyle(palette.secondaryText)
+							Text(error).font(.caption2).foregroundStyle(palette.secondaryText)
 							if reviewStore.pendingTransmissions.isEmpty == false {
 								Button("Retry saved review") { _ = reviewStore.retryPendingCorrections() }
 									.font(.system(size: 10, weight: .semibold))
@@ -48,8 +52,6 @@ struct WatchDashboardView: View {
 							ForEach(earlier) { review in detectionReviewCard(review) }
 						}
 					}
-					weeklyLink
-					logButton
 				}
 				.padding(.horizontal, 4)
 				.padding(.bottom, 8)
@@ -88,9 +90,9 @@ struct WatchDashboardView: View {
 			Text("ciggy").font(.system(size: 18, weight: .black, design: .rounded)).tracking(-0.7).foregroundStyle(palette.primaryText)
 			Spacer()
 			NavigationLink(destination: WatchSettingsView()) {
-				CiggyIconView(.profile, size: 16)
+				CiggyIconView(.profile, size: 19)
 					.foregroundStyle(palette.primaryText)
-					.frame(width: 26, height: 26)
+					.frame(width: 34, height: 34)
 					.background(palette.elevatedSurface, in: Circle())
 					.overlay(Circle().stroke(palette.border, lineWidth: 1))
 			}
@@ -102,31 +104,38 @@ struct WatchDashboardView: View {
 	}
 
 	private func todayRing(size: CGFloat) -> some View {
-		ZStack {
-			Circle()
-				.stroke(palette.elevatedSurface, lineWidth: 8)
-			Circle()
-				.trim(from: 0, to: max(0.025, todayProgress))
-				.stroke(
-					todayProgress >= 1 ? CiggyTheme.emberGradient : CiggyTheme.brandGradient,
-					style: StrokeStyle(lineWidth: 8, lineCap: .round)
-				)
-				.rotationEffect(.degrees(-90))
-			VStack(spacing: -1) {
+		HStack(spacing: 14) {
+			ZStack {
+				Circle().stroke(palette.elevatedSurface, lineWidth: 6)
+				Circle()
+					.trim(from: 0, to: todayProgress)
+					.stroke(
+						todayProgress >= 1 ? CiggyTheme.emberGradient : CiggyTheme.brandGradient,
+						style: StrokeStyle(lineWidth: 6, lineCap: .round)
+					)
+					.rotationEffect(.degrees(-90))
 				Text("\(viewModel.todayCount)")
 					.contentTransition(.numericText())
-					.font(.system(size: 32, weight: .black, design: .rounded))
+					.font(.system(size: 29, weight: .black, design: .rounded))
+					.monospacedDigit()
+					.lineLimit(1)
+					.minimumScaleFactor(0.5)
+					.padding(4)
 					.foregroundStyle(palette.primaryText)
+			}
+			.frame(width: size, height: size)
+			VStack(alignment: .leading, spacing: 2) {
 				Text("TODAY")
-					.font(.system(size: 8, weight: .bold))
-					.tracking(0.6)
-					.foregroundStyle(palette.secondaryText)
-				Text("of \(settings.settings.dailyLimit) limit")
-					.font(.system(size: 8, weight: .medium))
+					.font(.system(size: 13, weight: .black, design: .rounded))
+					.tracking(0.7)
+					.foregroundStyle(palette.primaryText)
+				Text("Limit \(settings.settings.dailyLimit)")
+					.font(.caption2.weight(.medium))
 					.foregroundStyle(palette.secondaryText)
 			}
 		}
-		.frame(width: size, height: size)
+		.padding(.vertical, 5)
+		.frame(maxWidth: .infinity)
 		.accessibilityElement(children: .ignore)
 		.accessibilityLabel(todayAccessibilityLabel)
 		.accessibilityIdentifier("watch-today-count")
@@ -145,7 +154,7 @@ struct WatchDashboardView: View {
 						.font(.system(size: 14, weight: .black, design: .rounded))
 						.foregroundStyle(palette.primaryText)
 					Text(review.reviewPeriodSummary())
-						.font(.system(size: 8))
+						.font(.caption2)
 						.foregroundStyle(palette.secondaryText)
 				}
 				Spacer(minLength: 0)
@@ -155,31 +164,32 @@ struct WatchDashboardView: View {
 
 			if review.decision == .pending {
 				Text("Included in total.")
-					.font(.system(size: 8))
+					.font(.caption2)
 					.foregroundStyle(palette.secondaryText)
 				HStack(spacing: 6) {
-					Button("Accurate") {
+					Button {
 						DetectionReviewWorkflow.markAccurate(review, store: reviewStore)
+					} label: {
+						Text("Accurate")
+							.foregroundStyle(CiggyTheme.deepInk)
+							.frame(maxWidth: .infinity, minHeight: 36)
+							.background(CiggyTheme.brandGradient, in: RoundedRectangle(cornerRadius: 12))
 					}
-					.foregroundStyle(CiggyTheme.deepInk)
-					.frame(maxWidth: .infinity)
-					.padding(.vertical, 7)
-					.background(CiggyTheme.brandGradient, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-
-					Button("Adjust") { reviewToAdjust = review }
-						.foregroundStyle(palette.primaryText)
-						.frame(maxWidth: .infinity)
-						.padding(.vertical, 7)
-						.background(palette.elevatedSurface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+					Button { reviewToAdjust = review } label: {
+						Text("Adjust")
+							.foregroundStyle(palette.primaryText)
+							.frame(maxWidth: .infinity, minHeight: 36)
+							.background(palette.elevatedSurface, in: RoundedRectangle(cornerRadius: 12))
+					}
 				}
 				.buttonStyle(.plain)
-				.font(.system(size: 10, weight: .bold))
+				.font(.caption2.weight(.bold))
 			} else {
 				Label(
 					review.decision == .accurate ? "Marked accurate" : "Adjusted to \(review.displayCount)",
 					systemImage: "checkmark.circle.fill"
 				)
-				.font(.system(size: 9, weight: .semibold))
+				.font(.caption2.weight(.semibold))
 				.foregroundStyle(palette.mint)
 			}
 		}
@@ -200,9 +210,10 @@ struct WatchDashboardView: View {
                         Text(notice)
                         Image(systemName: "chevron.right").font(.system(size: 8))
                     }
-                    .font(.system(size: 10, weight: .medium))
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(palette.secondaryText)
-                    .frame(minHeight: 28)
+                    .frame(maxWidth: .infinity, minHeight: 32)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityHint("Open tracking details")
@@ -214,10 +225,12 @@ struct WatchDashboardView: View {
 	private var logButton: some View {
 		NavigationLink(destination: LogSmokeView()) {
 			Label { Text("Add missed cigarette") } icon: { CiggyIconView(.log, size: 15) }
-				.font(.system(size: 11))
-				.foregroundStyle(palette.secondaryText)
-				.frame(maxWidth: .infinity)
-				.padding(.vertical, 10)
+				.font(.caption2.weight(.semibold))
+				.foregroundStyle(palette.primaryText)
+				.frame(maxWidth: .infinity, minHeight: 38)
+				.padding(.horizontal, 4)
+				.background(palette.surface, in: RoundedRectangle(cornerRadius: 16))
+				.overlay(RoundedRectangle(cornerRadius: 16).stroke(palette.border))
 		}
 		.buttonStyle(.plain)
 		.accessibilityIdentifier("watch-log-button")
@@ -235,6 +248,8 @@ struct WatchDashboardView: View {
 			.font(.system(size: 12, weight: .semibold))
 			.foregroundStyle(palette.primaryText)
 			.padding(.horizontal, 10)
+			.frame(minHeight: 36)
+			.contentShape(Rectangle())
 		}
 		.buttonStyle(.plain)
 	}
@@ -294,11 +309,11 @@ private struct WatchDetectionCountAdjustmentView: View {
 					.padding(9)
 					.background(palette.surface, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
 					Text("Adjusting this summary only.")
-						.font(.system(size: 9))
+						.font(.caption2)
 						.foregroundStyle(palette.secondaryText)
 					if saveFailed {
 						Text(reviewStore.lastPersistenceError ?? "Couldn't finish saving. Your count is still here; try again.")
-							.font(.system(size: 9)).foregroundStyle(palette.secondaryText)
+							.font(.caption2).foregroundStyle(palette.secondaryText)
 							.accessibilityIdentifier("review-save-error")
 					}
 					Button(saveFailed ? "Retry" : "Save") {

@@ -21,6 +21,7 @@ struct CiggyLiveActivity: Widget {
 						elapsed(context)
 					}
 					ProgressView(value: context.state.progress).tint(CiggyTheme.ember).privacySensitive()
+						.accessibilityHidden(true)
 					HStack {
 						Text(limitSummary(context.state)).font(.caption).privacySensitive()
 						Spacer()
@@ -51,6 +52,7 @@ struct CiggyLiveActivity: Widget {
 					} else {
 						VStack(spacing: 10) {
 							ProgressView(value: context.state.progress).tint(CiggyTheme.peach).privacySensitive()
+								.accessibilityHidden(true)
 							HStack {
 								elapsed(context)
 								Spacer()
@@ -86,7 +88,10 @@ struct CiggyLiveActivity: Widget {
 		VStack(alignment: .leading, spacing: 2) {
 			Text("\(context.state.dailyCount) / \(context.state.dailyLimit)").font(.title2.weight(.black)).monospacedDigit()
 			Text("cigarettes today").font(.caption)
-		}.privacySensitive()
+		}
+		.accessibilityElement(children: .ignore)
+		.accessibilityLabel("\(context.state.dailyCount) cigarettes today, daily limit \(context.state.dailyLimit)")
+		.privacySensitive()
 	}
 
 	private func elapsed(_ context: ActivityViewContext<CiggyActivityAttributes>) -> some View {

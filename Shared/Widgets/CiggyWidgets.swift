@@ -263,7 +263,7 @@ private struct CiggyWidgetView: View {
 					Text(metric.title).font(.caption.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.8)
 				}
 				Spacer()
-			}.foregroundStyle(CiggyTheme.ember)
+			}.foregroundStyle(palette.accentText)
 			if family == .systemMedium {
 				HStack(spacing: 20) {
 					primaryMetric
@@ -288,7 +288,7 @@ private struct CiggyWidgetView: View {
 					}
 					Spacer()
 					Link("Reports", destination: URL(string: "ciggy://reports")!)
-				}.font(.caption.weight(.bold)).foregroundStyle(CiggyTheme.ember)
+				}.font(.caption.weight(.bold)).foregroundStyle(palette.accentText)
 			}
 			Spacer(minLength: 0)
 		}.foregroundStyle(palette.primaryText)
@@ -313,9 +313,14 @@ private struct CiggyWidgetView: View {
 			Circle().trim(from: 0, to: metricProgress).stroke(CiggyTheme.ember, style: StrokeStyle(lineWidth: 6, lineCap: .round))
 				.rotationEffect(.degrees(-90))
 			VStack(spacing: 1) {
-				Text(metric == .remaining ? "\(entry.today.remaining)/\(entry.today.dailyLimit)" : "\(entry.today.dailyCount)/\(entry.today.dailyLimit)")
-					.font(.caption2.weight(.bold)).minimumScaleFactor(0.6)
-				Text(metric == .remaining ? "left" : "recorded").font(.system(size: 8))
+				if metric == .remaining && overLimit > 0 {
+					Text("+\(overLimit)").font(.caption2.weight(.bold)).minimumScaleFactor(0.6)
+					Text("over").font(.system(size: 8))
+				} else {
+					Text("\(metric == .remaining ? entry.today.remaining : entry.today.dailyCount)/\(entry.today.dailyLimit)")
+						.font(.caption2.weight(.bold)).minimumScaleFactor(0.6)
+					Text(metric == .remaining ? "left" : "recorded").font(.system(size: 8))
+				}
 			}
 		}.privacySensitive().accessibilityHidden(true)
 	}

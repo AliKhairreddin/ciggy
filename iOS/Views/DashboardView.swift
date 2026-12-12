@@ -22,6 +22,7 @@ struct DashboardView: View {
 	@State private var lastLoggedEvent: SmokingEvent?
 	@State private var undoError: String?
 	@State private var loggingNotes = ""
+	@State private var showsAllLogs = false
 	@Environment(\.accessibilityReduceMotion) private var reduceMotion
 	@Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -31,11 +32,12 @@ struct DashboardView: View {
 			CiggyDuoStatus()
 			logConfirmation
 			todayHero
+			loggingControls
 			quickMetrics
-			detectionExperience
-			LiveActivityCard()
-			weeklyChart
+			detectionReviews
 			todaysTimeline
+			weeklyChart
+			LiveActivityCard()
 		} overview: { mode in
 			CiggyDuoDeskGate {
 				CiggyDuoAshtrayScene()
@@ -57,13 +59,14 @@ struct DashboardView: View {
 			} normal: {
 				if mode.isFolded {
 					logConfirmation
-					foldedCheckIn
-					detectionStatus
+					loggingControls
+					detectionReviews
 					quickMetrics
 					if mode == .tabletop { weeklyChart }
 				} else {
+					loggingControls
+					detectionReviews
 					weeklyChart
-					detectionExperience
 				}
 				todaysTimeline
 				LiveActivityCard()
@@ -88,8 +91,6 @@ struct DashboardView: View {
 				lastLoggedEvent = event
 				undoError = nil
 			}
-			.presentationDetents([.medium, .large])
-			.presentationDragIndicator(.visible)
 		}
 		.sensoryFeedback(.success, trigger: lastLoggedEvent?.id)
 		.sheet(item: $motionReview) { review in
@@ -162,13 +163,15 @@ struct DashboardView: View {
 		.accessibilityIdentifier(mode == .tabletop ? "desk-summary" : "book-summary")
 	}
 
-	private var foldedCheckIn: some View {
-		CiggyPanel {
-			VStack(alignment: .leading, spacing: 8) {
-				Text("Missing paperwork?").font(.system(.title3, design: .rounded, weight: .bold))
-				manualLogButton
-			}.foregroundStyle(palette.primaryText)
+	private var loggingControls: some View {
+		VStack(spacing: 0) {
+			trackingNotice
+			manualLogButton
 		}
+		.padding(.horizontal, 16)
+		.padding(.vertical, 4)
+		.background(palette.surface, in: RoundedRectangle(cornerRadius: 22))
+		.overlay(RoundedRectangle(cornerRadius: 22).stroke(palette.border))
 	}
 
 	private var todaysTimeline: some View {
@@ -176,12 +179,13 @@ struct DashboardView: View {
 			VStack(alignment: .leading, spacing: 14) {
 				Label { Text("Today's paper trail") } icon: { CiggyIconView(.elapsed, size: 20) }
 					.font(.headline).foregroundStyle(palette.primaryText)
-				let events = repository.events.filter { Calendar.current.isDateInToday($0.timestamp) }.reversed()
+				let now = Date()
+				let events = repository.events.filter { $0.timestamp <= now && Calendar.current.isDateInToday($0.timestamp) }.reversed()
 				if events.isEmpty {
 					Text("No logs yet. The filing cabinet is empty.")
 						.font(.subheadline).foregroundStyle(palette.secondaryText)
 				} else {
-					ForEach(Array(events.prefix(8))) { event in
+					ForEach(Array(events.prefix(showsAllLogs ? events.count : 5))) { event in
 						HStack(alignment: .top, spacing: 12) {
 							CiggyIconView(event.source == .manual ? .log : .watch, size: 20)
 								.foregroundStyle(palette.mint)
@@ -194,7 +198,20 @@ struct DashboardView: View {
 							}
 							Spacer(minLength: 4)
 							Text(event.timestamp, style: .time).font(.caption).foregroundStyle(palette.secondaryText)
-						}.foregroundStyle(palette.primaryText)
+						}
+						.foregroundStyle(palette.primaryText)
+						.accessibilityElement(children: .combine)
+					}
+					if events.count > 5 {
+						Button { showsAllLogs.toggle() } label: {
+							Label(showsAllLogs ? "Show fewer" : "Show all \(events.count) logs",
+							      systemImage: showsAllLogs ? "chevron.up" : "chevron.down")
+								.font(.subheadline.weight(.semibold))
+								.frame(maxWidth: .infinity, minHeight: 44)
+								.contentShape(Rectangle())
+						}
+						.buttonStyle(.plain)
+						.foregroundStyle(palette.mint)
 					}
 				}
 			}
@@ -229,7 +246,8 @@ struct DashboardView: View {
 				VStack(alignment: .leading, spacing: 12) { dailyCount; CiggyMascot().frame(width: 160, height: 160).frame(maxWidth: .infinity) }
 			}
 			CiggyPackMeter(count: viewModel.dailyCount, limit: settings.settings.dailyLimit)
-			HStack(alignment: .top) {
+			let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(alignment: .top))
+			layout {
 				VStack(alignment: .leading, spacing: 4) {
 					Text(todayMessage).font(.subheadline.weight(.bold))
 					Text(viewModel.dailyCount == 0 ? "A quiet day at the records office." : "Last logged \(viewModel.lastEventDescription.lowercased()).")
@@ -238,7 +256,7 @@ struct DashboardView: View {
 				Spacer(minLength: 4)
 				NavigationLink(destination: GoalsView(showsNavigationBar: true)) {
 					Text("Limit \(settings.settings.dailyLimit)").font(.caption.weight(.bold))
-						.padding(.horizontal, 12).padding(.vertical, 9).ciggyGlass(in: Capsule(), interactive: true)
+						.padding(.horizontal, 14).frame(minHeight: 44).ciggyGlass(in: Capsule(), interactive: true)
 				}.buttonStyle(.plain).accessibilityLabel("Edit daily limit, currently \(settings.settings.dailyLimit)")
 			}
 		}
@@ -263,7 +281,7 @@ struct DashboardView: View {
 				.font(.system(size: 76, weight: .black, design: .rounded)).tracking(-5)
 				.contentTransition(.numericText())
 				.animation(reduceMotion ? nil : .spring(response: 0.4), value: viewModel.dailyCount)
-			Text("cigarettes today").font(.subheadline.weight(.semibold))
+			Text(viewModel.dailyCount == 1 ? "cigarette today" : "cigarettes today").font(.subheadline.weight(.semibold))
 		}
 		.accessibilityElement(children: .ignore)
 		.accessibilityLabel("\(viewModel.dailyCount) cigarettes today")
@@ -310,7 +328,8 @@ struct DashboardView: View {
 						.foregroundStyle(palette.mint)
 				}
 
-				Chart(ChartHelpers.dayCounts(for: repository.events, lastNDays: 7)) { item in
+				let week = ChartHelpers.dayCounts(for: repository.events, lastNDays: 7)
+				Chart(week) { item in
 					BarMark(
 						x: .value("Day", item.date, unit: .day),
 						y: .value("Count", item.count)
@@ -318,7 +337,8 @@ struct DashboardView: View {
 					.foregroundStyle(CiggyTheme.emberGradient)
 					.cornerRadius(6)
 				}
-				.frame(height: 170)
+				.frame(height: 150)
+				.chartYScale(domain: 0...max(1, week.map(\.count).max() ?? 0))
 				.chartXAxis {
 					AxisMarks(values: .stride(by: .day)) { _ in
 						AxisValueLabel(format: .dateTime.weekday(.narrow))
@@ -333,20 +353,6 @@ struct DashboardView: View {
 				}
 			}
 		}
-	}
-
-	private var detectionExperience: some View {
-		VStack(alignment: .leading, spacing: 2) {
-			trackingNotice
-			manualLogButton
-			detectionReviews
-		}
-	}
-
-	@ViewBuilder
-	private var detectionStatus: some View {
-		trackingNotice
-		detectionReviews
 	}
 
 	@ViewBuilder
@@ -388,11 +394,13 @@ struct DashboardView: View {
                     HStack(spacing: 8) {
                         CiggyIconView(.watch, size: 16)
                         Text(notice)
+                        Spacer(minLength: 0)
                         Image(systemName: "chevron.right").font(.caption2)
                     }
                     .font(.caption.weight(.medium))
                     .foregroundStyle(palette.secondaryText)
                     .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityHint("Open tracking details")
@@ -403,12 +411,18 @@ struct DashboardView: View {
 
 	private var manualLogButton: some View {
 		Button { isLogging = true } label: {
-			Label { Text("Add missed cigarette") } icon: { CiggyIconView(.log, size: 20) }
-				.font(.subheadline)
-				.frame(minHeight: 44)
+			HStack(spacing: 8) {
+				CiggyIconView(.log, size: 16)
+				Text("Add missed cigarette")
+				Spacer(minLength: 0)
+				Image(systemName: "plus.circle.fill").foregroundStyle(palette.mint)
+			}
+			.font(.subheadline.weight(.semibold))
+			.frame(minHeight: 44)
+			.contentShape(Rectangle())
 		}
 		.buttonStyle(.plain)
-		.foregroundStyle(palette.secondaryText)
+		.foregroundStyle(palette.primaryText)
 		.accessibilityHint("Manually add one cigarette if detection missed it")
 		.accessibilityIdentifier("phone-log-button")
 	}
@@ -444,13 +458,15 @@ struct DashboardView: View {
 					Text("Included in your total.")
 						.font(.caption)
 						.foregroundStyle(palette.secondaryText)
-					HStack(spacing: 10) {
+					let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+					layout {
 						Button {
 							DetectionReviewWorkflow.markAccurate(review, store: reviewStore)
 						} label: {
 							Label("Accurate", systemImage: "checkmark")
 								.frame(maxWidth: .infinity)
-								.padding(.vertical, 11)
+								.padding(.vertical, 12)
+								.frame(minHeight: 44)
 								.background(CiggyTheme.brandGradient, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 						}
 						.foregroundStyle(CiggyTheme.deepInk)
@@ -461,7 +477,8 @@ struct DashboardView: View {
 						} label: {
 							Text("Adjust count")
 								.frame(maxWidth: .infinity)
-								.padding(.vertical, 11)
+								.padding(.vertical, 12)
+								.frame(minHeight: 44)
 								.background(palette.elevatedSurface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 						}
 						.foregroundStyle(palette.primaryText)
@@ -496,13 +513,14 @@ struct DashboardView: View {
 				.font(.title2.weight(.black))
 				.foregroundStyle(palette.primaryText)
 			Text(title)
-				.font(.caption2)
+				.font(.caption.weight(.medium))
 				.foregroundStyle(palette.secondaryText)
-				.lineLimit(2)
 		}
-		.frame(maxWidth: .infinity, minHeight: 84, alignment: .leading)
+		.frame(maxWidth: .infinity, minHeight: 80, alignment: .leading)
+		.accessibilityElement(children: .combine)
 		.padding(13)
 		.background(color.opacity(0.13), in: RoundedRectangle(cornerRadius: 22))
+		.background(palette.surface, in: RoundedRectangle(cornerRadius: 22))
 		.overlay(
 			RoundedRectangle(cornerRadius: 22, style: .continuous)
 				.stroke(palette.border, lineWidth: 1)
@@ -510,7 +528,8 @@ struct DashboardView: View {
 	}
 
 	private var todayMessage: String {
-		let remaining = max(0, settings.settings.dailyLimit - viewModel.dailyCount)
+		let remaining = settings.settings.dailyLimit - viewModel.dailyCount
+		if remaining < 0 { return "\(-remaining) over your daily limit." }
 		if viewModel.dailyCount == 0 { return "No cigarettes logged." }
 		if remaining == 0 { return "Daily limit reached." }
 		return "\(remaining) left before your daily limit."

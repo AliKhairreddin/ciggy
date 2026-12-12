@@ -6,6 +6,7 @@ struct PhoneLogSmokeView: View {
 	@Environment(\.colorScheme) private var colorScheme
 	private var palette: CiggyPalette { CiggyPalette(colorScheme: colorScheme) }
 	@Environment(\.dismiss) private var dismiss
+	@Environment(\.dynamicTypeSize) private var dynamicTypeSize
 	@EnvironmentObject private var repository: EventRepository
 	@State private var localNotes = ""
 	var notes: Binding<String>? = nil
@@ -17,11 +18,12 @@ struct PhoneLogSmokeView: View {
 	var body: some View {
 		NavigationStack {
 			ScrollView {
-				VStack(alignment: .leading, spacing: 20) {
-					PhoneLogSmokeForm(notes: notes ?? $localNotes, isEditingNotes: $isEditingNotes,
-						didSave: didSave, saveError: saveError, onSave: save)
-				}.padding(24)
+				PhoneLogSmokeForm(notes: notes ?? $localNotes, isEditingNotes: $isEditingNotes,
+					didSave: didSave, saveError: saveError, onSave: save)
+					.padding(.horizontal, 24)
+					.padding(.vertical, 16)
 			}
+			.background { CiggyBackdrop() }
 			.foregroundStyle(palette.primaryText)
 			.accessibilityIdentifier("phone-log-scroll")
 			.scrollDismissesKeyboard(.interactively)
@@ -37,7 +39,9 @@ struct PhoneLogSmokeView: View {
 				}
 			}
 		}
-		.tint(CiggyTheme.ember)
+		.tint(palette.accentText)
+		.presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.height(380), .large])
+		.presentationDragIndicator(.visible)
 	}
 
 	private func save() {
@@ -56,6 +60,7 @@ struct PhoneLogSmokeView: View {
 }
 struct PhoneLogSmokeForm: View {
 	@Environment(\.colorScheme) private var colorScheme
+	@Environment(\.dynamicTypeSize) private var dynamicTypeSize
 	@Binding var notes: String
 	@FocusState.Binding var isEditingNotes: Bool
 	let didSave: Bool
@@ -71,11 +76,12 @@ struct PhoneLogSmokeForm: View {
 					Text("One cigarette. The paperwork starts here.").font(.subheadline).foregroundStyle(palette.secondaryText)
 				}
 				Spacer(minLength: 0)
-				CiggyBrandMark(size: 48)
+				if !dynamicTypeSize.isAccessibilitySize { CiggyBrandMark(size: 48) }
 			}
 			TextField("Add a note (optional)", text: $notes, axis: .vertical)
 				.lineLimit(2...4).padding(18)
 				.background(palette.surface, in: RoundedRectangle(cornerRadius: 20))
+				.overlay(RoundedRectangle(cornerRadius: 20).stroke(isEditingNotes ? palette.accentText : palette.border))
 				.accessibilityIdentifier("phone-log-note")
 				.disabled(didSave)
 				.focused($isEditingNotes)
@@ -86,8 +92,10 @@ struct PhoneLogSmokeForm: View {
 			Button(action: onSave) {
 				Label(didSave ? "Cigarette logged" : (saveError == nil ? "Save 1 cigarette" : "Retry saving cigarette"), systemImage: "checkmark")
 					.font(.headline).frame(maxWidth: .infinity).padding(18)
-					.ciggyGlass(in: RoundedRectangle(cornerRadius: 20), interactive: true)
-			}.buttonStyle(.plain).disabled(didSave).accessibilityIdentifier("save-phone-log")
+			}
+			.buttonStyle(CiggySaveButtonStyle(hasChanges: !didSave))
+			.disabled(didSave)
+			.accessibilityIdentifier("save-phone-log")
 		}.foregroundStyle(palette.primaryText)
 	}
 }

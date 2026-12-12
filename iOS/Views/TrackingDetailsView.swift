@@ -19,16 +19,22 @@ struct TrackingDetailsView: View {
                 }
                 CiggyPanel {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("How counting works").font(.headline)
-                        Text("Wear your Watch on the hand you smoke with. Ciggy looks for repeated gestures; detection can miss cigarettes or mistake other movements. Review and adjust your total when needed.")
-                        Text("Counts are estimates from recorded wrist motion. Heart rate can add context, but it never decides whether you smoked.")
-                        Text("Ciggy requests background checks about every 15 minutes. watchOS chooses when to run them, so this is not a guaranteed schedule. A Ciggy complication on your active Watch face gives the app more background opportunities.")
-                        Text("Watch logs and corrections sync with your paired iPhone. The time beside a log is the cigarette's timestamp, not the time it arrived on this device.")
-                        Text("A review appears after an automatic estimate is saved. New estimates join the pending review for that day; a check with no new detections does not create a zero-count review. Estimated log times are not proof that every moment between them was checked, or that no cigarettes were missed.")
-                        Text("Sitting and standing can both produce matching gestures. Ciggy compares wrist orientation across all three motion axes with your resting pose; it does not measure hand height. Small movements or a different return pose can be missed. Normal sensitivity needs five completed gestures over at least five minutes; shorter activity can be missed too.")
-                        Text(connectivity.isLiveSyncAvailable ? "Watch connection: live" : "Watch connection: waiting for background delivery")
+                        Text("How counting works").font(.headline).accessibilityAddTraits(.isHeader)
+                        Text("Wear your Watch on the hand you smoke with. Ciggy estimates cigarettes from repeated gestures. Check your total and adjust any misses or false detections. Heart rate is optional and never decides the count.")
+                        DisclosureGroup("When checks run") {
+                            Text("Ciggy requests checks about every 15 minutes. watchOS sets the schedule. A Ciggy complication on your active Watch face gives the app more chances to check.")
+                        }
+                        Divider()
+                        DisclosureGroup("How to read a review") {
+                            Text("New estimates join that day’s pending review. Checks without detections don’t create reviews. Times show when Ciggy counted each cigarette, even if it synced later. Gaps between logs don’t prove continuous coverage.")
+                        }
+                        Divider()
+                        DisclosureGroup("Which movements count") {
+                            Text("Ciggy compares wrist orientation on three axes with your resting pose. It can work sitting or standing. Small movements or a different return pose can be missed. Balanced sensitivity requires five gestures over at least five minutes.")
+                        }
                     }
                     .font(.subheadline)
+                    .tint(palette.mint)
                     .foregroundStyle(palette.primaryText)
                 }
                 heartRateCard
@@ -56,6 +62,10 @@ struct TrackingDetailsView: View {
 				Text(tracking.status?.detail(at: now) ?? "The Today screen shows your saved count. Ciggy requests recent motion from your paired Watch; today's total may still be incomplete until it responds.")
 					.font(.caption)
 					.foregroundStyle(palette.secondaryText)
+				Label(connectivity.isLiveSyncAvailable ? "Watch connected" : "Waiting for background delivery",
+				      systemImage: connectivity.isLiveSyncAvailable ? "checkmark.circle" : "clock")
+					.font(.caption.weight(.semibold))
+					.foregroundStyle(palette.primaryText)
 				Button {
 					ConnectivityManager.shared.requestHistoryRefresh()
 				} label: {

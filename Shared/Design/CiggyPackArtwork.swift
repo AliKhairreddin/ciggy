@@ -133,7 +133,7 @@ public struct CiggyPackWallpaper: View {
 					.rotationEffect(.degrees(-12))
 					.position(x: width * 0.88, y: height * 0.88)
 			}
-			.opacity(colorScheme == .dark ? 0.26 : 0.48)
+			.opacity(colorScheme == .dark ? 0.12 : 0.16)
 		}
 		.clipped()
 		.allowsHitTesting(false)

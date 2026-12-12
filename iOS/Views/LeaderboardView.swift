@@ -11,6 +11,7 @@ struct LeaderboardView: View {
     @EnvironmentObject private var league: LeaderboardStore
     @State private var consentsToPublicProfile = false
     @State private var confirmsLeaving = false
+    @State private var showsAllEntries = false
 
     private var palette: CiggyPalette { CiggyPalette(colorScheme: colorScheme) }
 
@@ -18,9 +19,10 @@ struct LeaderboardView: View {
         CiggyAdaptiveScreen {
             header
             leagueHero
-            membershipCard
             seasonPicker
+            if league.isMember || league.pendingDeletion { membershipCard }
             standings
+            if !league.isMember && !league.pendingDeletion { membershipCard }
             finePrint
         } overview: { _ in
             header
@@ -38,7 +40,10 @@ struct LeaderboardView: View {
             league.bind(repository: repository)
             await league.load()
         }
-        .onChange(of: league.season) { _, _ in Task { await league.load() } }
+        .onChange(of: league.season) { _, _ in
+            showsAllEntries = false
+            Task { await league.load() }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await league.load() } }
         }
@@ -61,26 +66,17 @@ struct LeaderboardView: View {
 
     private var leagueHero: some View {
         VStack(alignment: .leading, spacing: 16) {
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .center, spacing: 16) {
-                    heroCopy
-                    LeaguePackPodium().frame(width: 116, height: 112)
-                }
-                VStack(alignment: .leading, spacing: 12) {
-                    LeaguePackPodium().frame(width: 96, height: 88)
-                    heroCopy
+            HStack(alignment: .center, spacing: 12) {
+                heroCopy
+                if !dynamicTypeSize.isAccessibilitySize {
+                    LeaguePackPodium().frame(width: 96, height: 90)
                 }
             }
-            HStack(spacing: 8) {
-                Image(systemName: "globe")
-                Text("One global league")
-                Spacer(minLength: 0)
-                Text("Resets every Monday")
-            }
-            .font(.caption.weight(.bold))
-            .foregroundStyle(palette.primaryText)
-            .padding(.top, 12)
-            .overlay(alignment: .top) { Rectangle().fill(palette.border).frame(height: 1) }
+            Label("Resets Monday at 00:00 UTC", systemImage: "globe")
+                .font(.caption.weight(.bold))
+                .foregroundStyle(palette.primaryText)
+                .padding(.top, 12)
+                .overlay(alignment: .top) { Rectangle().fill(palette.border).frame(height: 1) }
         }
         .padding(20)
         .background(palette.heroGradient, in: RoundedRectangle(cornerRadius: 28))
@@ -89,12 +85,12 @@ struct LeaderboardView: View {
 
     private var heroCopy: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("The most logged.\nThe least subtle.")
+            Text("No prizes. Just ash.")
                 .font(.system(.title2, design: .rounded, weight: .black))
                 .tracking(-0.6)
                 .foregroundStyle(palette.primaryText)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("Highest cigarette count wins. Management has approved absolutely no prizes.")
+            Text("Highest weekly cigarette count ranks first.")
                 .font(.subheadline)
                 .foregroundStyle(palette.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
@@ -155,7 +151,7 @@ struct LeaderboardView: View {
         } else {
             CiggyPanel {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("An unofficial hall of ash.")
+                    Text("Join the roll call.")
                         .font(.system(.title3, design: .rounded, weight: .black))
                         .foregroundStyle(palette.primaryText)
                     Text("A fresh alias. A public spot on the board. Share this week’s and last week’s cigarette totals to join.")
@@ -252,13 +248,23 @@ struct LeaderboardView: View {
                         if !dynamicTypeSize.isAccessibilitySize {
                             topMembers(board.entries)
                         }
-                        ForEach(board.entries, id: \.id) { entry in
+                        let entries = board.entries.prefix(showsAllEntries ? board.entries.count : 5)
+                        ForEach(entries, id: \.id) { entry in
                             rankRow(entry, isYou: entry.id == league.member?.id)
-                            if entry.id != board.entries.last?.id {
+                            if entry.id != entries.last?.id {
                                 Divider().overlay(palette.border)
                             }
                         }
-                        Text("Top 50 shown · Equal totals share a rank")
+                        if board.entries.count > 5 {
+                            Button { showsAllEntries.toggle() } label: {
+                                Label(showsAllEntries ? "Show top 5" : "Show top \(board.entries.count)",
+                                      systemImage: showsAllEntries ? "chevron.up" : "chevron.down")
+                                    .font(.subheadline.weight(.semibold))
+                                    .frame(maxWidth: .infinity, minHeight: 44)
+                            }
+                            .foregroundStyle(palette.mint)
+                        }
+                        Text("Equal totals share a rank")
                             .font(.caption).foregroundStyle(palette.secondaryText)
                     }
                 }
@@ -336,7 +342,7 @@ struct LeaderboardView: View {
                         .font(.caption.weight(.semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, entry.rank == 1 ? 24 : entry.rank == 2 ? 16 : 10)
-                        .background(CiggyTheme.peach.opacity(0.55), in: RoundedRectangle(cornerRadius: 10))
+                        .background(CiggyTheme.peach.opacity(colorScheme == .dark ? 0.2 : 0.55), in: RoundedRectangle(cornerRadius: 10))
                 }
                 .foregroundStyle(palette.primaryText)
                 .frame(maxWidth: .infinity)
@@ -349,7 +355,10 @@ struct LeaderboardView: View {
     }
 
     private func rankRow(_ entry: LeagueEntry, isYou: Bool) -> some View {
-        HStack(alignment: .center, spacing: 12) {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
             Text(entry.rank.map { "\($0)" } ?? "—")
                 .font(.system(.headline, design: .rounded, weight: .black)).monospacedDigit()
                 .frame(minWidth: 30)
@@ -359,8 +368,8 @@ struct LeaderboardView: View {
                     .foregroundStyle(palette.primaryText)
                 if isYou { Text("You").font(.caption.weight(.semibold)).foregroundStyle(palette.mint) }
             }
-            Spacer(minLength: 4)
-            VStack(alignment: .trailing, spacing: 2) {
+            if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 4) }
+            VStack(alignment: dynamicTypeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
                 Text("\(entry.score)").font(.system(.title3, design: .rounded, weight: .black))
                     .monospacedDigit().foregroundStyle(palette.primaryText)
                 Text("logged").font(.caption2).foregroundStyle(palette.secondaryText)
@@ -374,9 +383,9 @@ struct LeaderboardView: View {
     private var finePrint: some View {
         DisclosureGroup("League rules & privacy") {
             VStack(alignment: .leading, spacing: 8) {
-            Text("Weeks run Monday–Sunday in UTC. Highest logged cigarette total ranks first. Equal totals share a rank. Corrections can lower your total, including last week’s.")
-            Text("Counts include manual logs and automatic estimates. Watch updates and corrections can change standings.")
-            Text("Only your generated alias, weekly cigarette totals, rank, and count-update time are public. Exact cigarette times, notes, motion, heart rate, and location stay private. Leave to delete your league profile and totals. See the privacy policy in Settings for retention details.")
+                Text("Weeks run Monday–Sunday in UTC. Highest logged cigarette total ranks first. Equal totals share a rank. Corrections can lower your total, including last week’s.")
+                Text("Counts include manual logs and automatic estimates. Watch updates and corrections can change standings.")
+                Text("Only your generated alias, weekly cigarette totals, rank, and count-update time are public. Exact cigarette times, notes, motion, heart rate, and location stay private. Leave to delete your league profile and totals. See the privacy policy in Settings for retention details.")
             }
             .padding(.top, 8)
         }
@@ -395,10 +404,10 @@ struct LeaderboardView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .font(.headline)
-            .foregroundStyle(palette.primaryText)
+            .foregroundStyle(disabled ? palette.secondaryText : CiggyTheme.ink)
             .frame(maxWidth: .infinity, minHeight: 24)
             .padding(.vertical, 14).padding(.horizontal, 10)
-            .background(CiggyTheme.peach.opacity(disabled ? 0.25 : 0.7), in: RoundedRectangle(cornerRadius: 17))
+            .background(disabled ? palette.elevatedSurface : CiggyTheme.peach, in: RoundedRectangle(cornerRadius: 17))
             .overlay(RoundedRectangle(cornerRadius: 17).stroke(palette.border, lineWidth: 1))
         }
         .buttonStyle(.plain)

@@ -11,15 +11,14 @@ struct WeeklySummaryView: View {
 	var body: some View {
 		ScrollView {
 			VStack(alignment: .leading, spacing: 6) {
-				Text("Seven-day receipts")
-					.font(.system(size: 15, weight: .black, design: .rounded))
-					.foregroundStyle(palette.primaryText)
+				let dayCounts = ChartHelpers.dayCounts(for: repository.events, lastNDays: 7)
+				let weeklyTotal = dayCounts.reduce(0) { $0 + $1.count }
 				HStack(alignment: .firstTextBaseline, spacing: 4) {
 					Text("\(weeklyTotal)")
 						.font(.system(size: 24, weight: .black, design: .rounded))
 						.foregroundStyle(palette.mint)
 					Text("logged in 7 days")
-						.font(.system(size: 10))
+						.font(.caption2)
 						.foregroundStyle(palette.secondaryText)
 				}
 
@@ -39,8 +38,8 @@ struct WeeklySummaryView: View {
 				.frame(height: 54)
 				.chartYScale(domain: 0...max(1, dayCounts.map(\.count).max() ?? 0))
 				.chartXAxis {
-					AxisMarks(values: dayCounts.map(\.date)) { value in
-						AxisValueLabel(format: .dateTime.weekday(.narrow))
+					AxisMarks(values: dayCounts.map(\.date)) { _ in
+						AxisValueLabel(format: .dateTime.weekday(.narrow), centered: true)
 							.foregroundStyle(palette.secondaryText)
 					}
 				}
@@ -55,6 +54,20 @@ struct WeeklySummaryView: View {
 				.foregroundStyle(palette.secondaryText)
 				.padding(8)
 				.background(palette.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+				.accessibilityElement(children: .combine)
+
+				ForEach(dayCounts.reversed()) { day in
+					HStack {
+						Text(day.date, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated))
+						Spacer(minLength: 4)
+						Text("\(day.count)").monospacedDigit().fontWeight(.bold)
+					}
+					.font(.caption2)
+					.foregroundStyle(palette.primaryText)
+					.padding(.horizontal, 6)
+					.padding(.vertical, 3)
+					.accessibilityElement(children: .combine)
+				}
 			}
 			.padding(.horizontal, 4)
 			.padding(.bottom, 8)
@@ -65,13 +78,6 @@ struct WeeklySummaryView: View {
 		.navigationBarTitleDisplayMode(.inline)
 	}
 
-	private var dayCounts: [DayCount] {
-		ChartHelpers.dayCounts(for: repository.events, lastNDays: 7)
-	}
-
-	private var weeklyTotal: Int {
-		dayCounts.reduce(0) { $0 + $1.count }
-	}
 }
 
 struct WeeklySummaryView_Previews: PreviewProvider {

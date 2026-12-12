@@ -80,8 +80,9 @@ public struct CiggyScreenHeader: View {
 			HStack(spacing: 6) {
 				Image(systemName: "sparkle")
 				Text(eyebrow.uppercased()).tracking(2)
-			}.font(.caption2.weight(.heavy)).foregroundStyle(CiggyTheme.ember)
+			}.font(.caption2.weight(.heavy)).foregroundStyle(palette.accentText)
 			Text(title).font(.system(.largeTitle, design: .rounded, weight: .black)).tracking(-1.5).foregroundStyle(palette.primaryText)
+				.accessibilityAddTraits(.isHeader)
 			Text(subtitle).font(.subheadline).foregroundStyle(palette.secondaryText)
 		}.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 10)
 	}
@@ -101,7 +102,10 @@ public struct CiggyPackMeter: View {
 				VStack(spacing: 0) {
 					RoundedRectangle(cornerRadius: 3).fill(filled ? palette.primaryText : CiggyTheme.paper).frame(height: 25)
 					RoundedRectangle(cornerRadius: 2).fill(filled ? palette.primaryText.opacity(0.6) : CiggyTheme.ember.opacity(0.65)).frame(height: 9)
-				}.frame(maxWidth: .infinity).opacity(filled ? 0.45 : 1)
+				}
+				.frame(maxWidth: .infinity)
+				.overlay(RoundedRectangle(cornerRadius: 3).stroke(palette.border, lineWidth: 0.8))
+				.opacity(filled ? 0.45 : 1)
 			}
 		}
 		.accessibilityElement(children: .ignore)

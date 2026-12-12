@@ -24,7 +24,8 @@ public struct CiggyPalette {
 	private let isDark: Bool
 	public init(colorScheme: ColorScheme) { isDark = colorScheme == .dark }
 	public var primaryText: Color { isDark ? CiggyTheme.paper : CiggyTheme.ink }
-	public var secondaryText: Color { primaryText.opacity(isDark ? 0.70 : 0.65) }
+	public var secondaryText: Color { primaryText.opacity(isDark ? 0.78 : 0.75) }
+	public var accentText: Color { isDark ? CiggyTheme.peach : Color(red: 0.67, green: 0.21, blue: 0.08) }
 	public var surface: Color {
 		isDark ? Color(red: 0.14, green: 0.12, blue: 0.17) : Color(red: 1, green: 0.985, blue: 0.95)
 	}
@@ -81,7 +82,7 @@ public struct CiggyPanel<Content: View>: View {
 	private let content: Content
 	public init(@ViewBuilder content: () -> Content) { self.content = content() }
 	public var body: some View {
-		content.padding(18)
+		content.frame(maxWidth: .infinity, alignment: .leading).padding(18)
 			.background(palette.surface, in: RoundedRectangle(cornerRadius: 26))
 			.overlay(RoundedRectangle(cornerRadius: 26).stroke(palette.border, lineWidth: 1))
 	}

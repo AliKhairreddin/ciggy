@@ -22,10 +22,12 @@ struct CalibrationSettingsView: View {
                 Text("Optional calibration shares recorded wrist motion, its timestamps, and delivery status (queue counts, transfer times and app builds) with your private dashboard at ciggy.thatcanadian.dev. You and the other authorized testers can label smoking, eating, drinking, and other activity. No heart rate, notes, or location is uploaded.")
                 Link("Open private dashboard", destination: CalibrationUploadManager.origin)
             }
-            Section("What gets shared") {
-                Text("Only motion recorded after you opt in is eligible. The Watch saves motion locally and releases hourly batches to your iPhone. Both devices hand a bounded queue to Apple’s background transfer service, so files can continue while the apps are in the background. Your iPhone uploads over Wi-Fi with two network connections at most. Recordings are motion chunks, not one file per cigarette.")
-                Text("Delivery happens when watchOS gives Ciggy time to run; it can take longer than an hour. Background history also needs time to become available. The dashboard shows the latest received motion and any gaps. Cigarette tracking and count sync keep working independently.")
-                Text("Shared recordings and labels are kept for 14 days. The Watch queue is limited to 80 MB and 48 hours; the oldest unsent files are cleared first when either limit is reached. Pausing stops new sharing; you can also delete data already shared by this iPhone.")
+            Section("Sharing and retention") {
+                Text("Only motion recorded after you opt in is eligible. Shared recordings and labels expire after 14 days. You can pause sharing or delete your shared data here.")
+                DisclosureGroup("How delivery works") {
+                    Text("The Watch sends motion in hourly batches. Background delivery can take longer. Your iPhone uploads over Wi-Fi with up to two connections. Recordings are motion chunks, independent of cigarette counts.")
+                    Text("The Watch keeps up to 80 MB or 48 hours of unsent files, whichever comes first. Older files are cleared first. The dashboard shows the latest received motion and any gaps.")
+                }
             }
             if uploads.isEnrolled {
                 Section("This iPhone") {
@@ -88,7 +90,8 @@ struct CalibrationSettingsView: View {
                             do { try await uploads.enroll(code: code, alias: alias); code = ""; error = nil }
                             catch { self.error = error.localizedDescription }
                         }
-                    }.disabled(!consent || code.isEmpty || alias.isEmpty || uploads.isWorking)
+                    }.disabled(!consent || code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                                alias.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || uploads.isWorking)
                 }
             }
             if let message = error ?? uploads.lastError {
@@ -98,7 +101,11 @@ struct CalibrationSettingsView: View {
                 Section("Delivery status") { Text(message).foregroundStyle(.orange) }
             }
         }
+        .scrollDismissesKeyboard(.interactively)
+        .scrollContentBackground(.hidden)
+        .background { CiggyBackdrop() }
         .disabled(uploads.isWorking)
+        .toolbar(.visible, for: .navigationBar)
         .navigationTitle("Motion calibration")
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog("Delete this tester’s shared recordings and labels?", isPresented: $deleting, titleVisibility: .visible) {

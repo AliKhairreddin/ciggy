@@ -19,8 +19,8 @@ struct LogSmokeView: View {
 						Text("For the record.")
 							.font(.system(size: 14, weight: .black, design: .rounded))
 							.foregroundStyle(palette.primaryText)
-						Text("One cigarette. On file.")
-							.font(.system(size: 9))
+						Text("One cigarette.")
+							.font(.caption2)
 							.foregroundStyle(palette.secondaryText)
 					}
 					Spacer(minLength: 0)
@@ -31,7 +31,8 @@ struct LogSmokeView: View {
 					.textFieldStyle(.plain)
 					.font(.system(size: 12))
 					.foregroundStyle(palette.primaryText)
-					.padding(6)
+					.padding(.horizontal, 10)
+					.frame(minHeight: 36)
 					.background(palette.surface, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
 
 				if let saveError {
@@ -47,6 +48,7 @@ struct LogSmokeView: View {
 						.background(CiggyTheme.brandGradient, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
 				}
 				.buttonStyle(.plain)
+				.accessibilityLabel(saveError == nil ? "Save one cigarette" : "Retry saving cigarette")
 				.disabled(didSave)
 				.accessibilityIdentifier("save-watch-log")
 			}
